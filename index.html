@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ollama AI</title>
+<style>
+:root{--bg:#fff;--panel:#f6f6f7;--line:#e4e4e7;--text:#18181b;--sub:#71717a;--accent:#18181b;--user:#f0f0f2;--code:#18181b;--codefg:#f4f4f5}
+@media(prefers-color-scheme:dark){:root{--bg:#18181b;--panel:#222226;--line:#34343a;--text:#f4f4f5;--sub:#a1a1aa;--accent:#f4f4f5;--user:#2a2a30;--code:#0e0e10;--codefg:#f4f4f5}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;display:flex}
+#side{width:260px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:12px;gap:8px;flex-shrink:0}
+#side h1{font-size:17px;margin:4px 4px 8px;display:flex;align-items:center;gap:8px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:10px;padding:8px 12px}
+button:hover{border-color:var(--sub)}
+button.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+#list{flex:1;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.item{display:flex;align-items:center;gap:4px;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px}
+.item:hover,.item.on{background:var(--line)}
+.item span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item b{color:var(--sub);font-weight:400;padding:0 4px}
+#main{flex:1;display:flex;flex-direction:column;min-width:0;height:100%}
+header{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+header .t{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#menu{display:none}
+#msgs{flex:1;overflow:auto;padding:20px 14px}
+.wrap{max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.m{display:flex;flex-direction:column;gap:4px}
+.m.user .b{align-self:flex-end;background:var(--user);padding:10px 14px;border-radius:16px;max-width:88%;white-space:pre-wrap;word-break:break-word}
+.m.ai .b{word-break:break-word}
+.m .b p{margin:.4em 0}
+.m .b code.i{background:var(--panel);padding:1px 6px;border-radius:5px;font-size:.9em}
+.m .b pre{background:var(--code);color:var(--codefg);padding:12px 14px;border-radius:10px;overflow:auto;font-size:13.5px;line-height:1.5;position:relative;margin:.6em 0}
+.m .b pre button{position:absolute;top:6px;right:6px;font-size:12px;padding:3px 8px;background:#3f3f46;color:#fff;border:0}
+.m .b ul,.m .b ol{margin:.4em 0;padding-left:1.4em}
+.m .b h1,.m .b h2,.m .b h3{margin:.8em 0 .3em;line-height:1.3}
+.m .b h1{font-size:1.3em}.m .b h2{font-size:1.15em}.m .b h3{font-size:1.05em}
+.think{font-size:13.5px;color:var(--sub);border-left:3px solid var(--line);padding:2px 12px;margin:4px 0;white-space:pre-wrap}
+.think summary{cursor:pointer}
+.err{color:#dc2626;font-size:14px;white-space:pre-wrap}
+.empty{margin:18vh auto 0;text-align:center;color:var(--sub)}
+.empty h2{color:var(--text);margin-bottom:4px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:16px}
+.chips button{font-size:14px;color:var(--sub)}
+#in{border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+#in .row{max-width:780px;margin:0 auto;display:flex;gap:8px;align-items:flex-end}
+textarea{flex:1;font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px;resize:none;max-height:200px;outline:none}
+textarea:focus{border-color:var(--sub)}
+#send{height:44px;min-width:64px}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--text);padding:20px;width:min(520px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog h3{margin:0 0 12px}
+label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
+input,select,dialog textarea{width:100%;font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.note{font-size:12.5px;color:var(--sub);margin-top:4px}
+.btns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+@media(max-width:760px){
+ #side{position:fixed;inset:0 auto 0 0;z-index:10;transform:translateX(-100%);transition:.2s;box-shadow:2px 0 20px rgba(0,0,0,.2)}
+ #side.open{transform:none}
+ #menu{display:block}
+}
+</style>
+</head>
+<body>
+<aside id="side">
+  <h1>🦙 Ollama AI</h1>
+  <button class="primary" id="new">＋ 新しいチャット</button>
+  <div id="list"></div>
+  <button id="openSet">⚙ 設定</button>
+</aside>
+<div id="main">
+  <header>
+    <button id="menu">☰</button>
+    <div class="t" id="title">新しいチャット</div>
+    <span id="modelTag" style="font-size:12px;color:var(--sub)"></span>
+  </header>
+  <div id="msgs"><div class="wrap" id="wrap"></div></div>
+  <div id="in"><div class="row">
+    <textarea id="box" rows="1" placeholder="メッセージを入力(Shift+Enterで改行)"></textarea>
+    <button class="primary" id="send">送信</button>
+  </div></div>
+</div>
+
+<dialog id="dlg">
+  <h3>設定</h3>
+  <label>接続先</label>
+  <select id="mode">
+    <option value="cloud">Ollama Cloud(インストール不要・APIキー使用)</option>
+    <option value="local">ローカルのOllama(PC上で ollama serve)</option>
+  </select>
+  <div id="keyRow">
+    <label>Ollama APIキー</label>
+    <input id="key" type="password" placeholder="ollama.com/settings/keys で作成" autocomplete="off">
+    <div class="note">キーはこの端末のブラウザ内にだけ保存されます。</div>
+  </div>
+  <div id="hostRow" style="display:none">
+    <label>ローカルのアドレス</label>
+    <input id="host" placeholder="http://localhost:11434">
+    <div class="note">ブラウザからつなぐには、Ollama側で環境変数 OLLAMA_ORIGINS="*" を設定して起動してください。</div>
+  </div>
+  <label>モデル名</label>
+  <input id="model" list="models" placeholder="deepseek-v4.1-flash:cloud">
+  <datalist id="models"></datalist>
+  <div class="note"><a href="#" id="fetchModels">モデル一覧を取得</a>(Cloudでは「:cloud」が付いていても自動で外して送ります)</div>
+  <label>システムプロンプト</label>
+  <textarea id="sys" rows="3" placeholder="例: あなたは親切で簡潔な日本語アシスタントです。"></textarea>
+  <label>温度(0〜1.5)</label>
+  <input id="temp" type="number" min="0" max="1.5" step="0.1" placeholder="未指定ならモデル既定">
+  <div class="btns"><button id="close">キャンセル</button><button class="primary" id="save">保存</button></div>
+</dialog>
+
+<script>
+const $=s=>document.querySelector(s);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+// ▼ ここにOllamaのAPIキーを貼ると、最初から組み込まれます(設定画面での入力が不要になります)
+const BUILT_IN_KEY="55f3107bd6c64fb8b9e8f05d21c1b202.z_PaHLxtpFRSYjzi2G65Cmt9";
+let cfg=Object.assign({mode:'cloud',key:'',host:'http://localhost:11434',model:'deepseek-v4.1-flash:cloud',sys:'あなたは親切で正確なAIアシスタントです。ユーザーの言語で答えてください。',temp:''},store.get('cfg',{}));
+if(BUILT_IN_KEY)cfg.key=BUILT_IN_KEY;
+let chats=store.get('chats',[]);
+let cur=store.get('cur',null);
+let ctrl=null,busy=false;
+
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function md(src){
+  const blocks=[];
+  src=src.replace(/```(\w*)\n?([\s\S]*?)(```|$)/g,(_,l,c)=>{blocks.push({l,c});return '\u0000B'+(blocks.length-1)+'\u0000'});
+  let h=esc(src);
+  h=h.replace(/`([^`\n]+)`/g,'<code class="i">$1</code>');
+  h=h.replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>');
+  h=h.replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<i>$2</i>');
+  h=h.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+  const lines=h.split('\n');let out='',list=null;
+  const close=()=>{if(list){out+='</'+list+'>';list=null}};
+  for(const ln of lines){
+    let m;
+    if(m=ln.match(/^(#{1,3})\s+(.*)/)){close();out+=`<h${m[1].length}>${m[2]}</h${m[1].length}>`}
+    else if(m=ln.match(/^\s*[-*]\s+(.*)/)){if(list!=='ul'){close();out+='<ul>';list='ul'}out+='<li>'+m[1]+'</li>'}
+    else if(m=ln.match(/^\s*\d+[.)]\s+(.*)/)){if(list!=='ol'){close();out+='<ol>';list='ol'}out+='<li>'+m[1]+'</li>'}
+    else if(ln.trim()===''){close()}
+    else{close();out+='<p>'+ln+'</p>'}
+  }
+  close();
+  out=out.replace(/\u0000B(\d+)\u0000/g,(_,i)=>{const b=blocks[+i];return '</p><pre><button onclick="copyCode(this)">コピー</button><code>'+esc(b.c.replace(/\n$/,''))+'</code></pre><p>'});
+  return out.replace(/<p>\s*<\/p>/g,'');
+}
+window.copyCode=btn=>{const t=btn.nextElementSibling.textContent;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove()});btn.textContent='✓';setTimeout(()=>btn.textContent='コピー',1200)};
+
+function getChat(){return chats.find(c=>c.id===cur)}
+function persist(){store.set('chats',chats);store.set('cur',cur)}
+function newChat(){const c={id:Date.now().toString(36),title:'新しいチャット',msgs:[]};chats.unshift(c);cur=c.id;persist();render();$('#side').classList.remove('open')}
+function renderList(){
+  $('#list').innerHTML='';
+  chats.forEach(c=>{
+    const d=document.createElement('div');d.className='item'+(c.id===cur?' on':'');
+    d.innerHTML='<span>'+esc(c.title)+'</span><b title="削除">✕</b>';
+    d.onclick=e=>{if(e.target.tagName==='B'){if(confirm('このチャットを削除しますか?')){chats=chats.filter(x=>x.id!==c.id);if(cur===c.id)cur=chats[0]?.id||null;if(!cur)return newChat();persist();render()}}else{cur=c.id;persist();render();$('#side').classList.remove('open')}};
+    $('#list').appendChild(d);
+  });
+}
+function bubble(m){
+  const d=document.createElement('div');d.className='m '+(m.role==='user'?'user':'ai');
+  const b=document.createElement('div');b.className='b';d.appendChild(b);
+  fill(b,m);$('#wrap').appendChild(d);return b;
+}
+function fill(b,m){
+  if(m.role==='user'){b.textContent=m.content;return}
+  let h='';
+  if(m.thinking)h+='<details class="think"'+(m.content?'':' open')+'><summary>思考</summary>'+esc(m.thinking)+'</details>';
+  h+=md(m.content||'');
+  if(m.error)h+='<div class="err">'+esc(m.error)+'</div>';
+  b.innerHTML=h;
+}
+function render(){
+  renderList();
+  const c=getChat();
+  $('#title').textContent=c?c.title:'新しいチャット';
+  $('#modelTag').textContent=cfg.model;
+  const w=$('#wrap');w.innerHTML='';
+  if(!c||!c.msgs.length){
+    w.innerHTML='<div class="empty"><h2>🦙 何でも聞いてください</h2><div>Ollamaのモデルで動く自作AIです</div><div class="chips"></div></div>';
+    ['自己紹介して','JavaScriptでTODOアプリを書いて','量子コンピュータを小学生向けに説明して'].forEach(t=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{$('#box').value=t;send()};w.querySelector('.chips').appendChild(b)});
+  }else c.msgs.forEach(bubble);
+  scrollDown();
+}
+function scrollDown(){const e=$('#msgs');e.scrollTop=e.scrollHeight}
+
+function endpoint(){return cfg.mode==='cloud'?'https://ollama.com':(cfg.host||'http://localhost:11434').replace(/\/$/,'')}
+function modelName(){let m=cfg.model.trim();return cfg.mode==='cloud'?m.replace(/:cloud$/,'').replace(/-cloud$/,''):m}
+function headers(){const h={'Content-Type':'application/json'};if(cfg.mode==='cloud'&&cfg.key)h['Authorization']='Bearer '+cfg.key;return h}
+
+async function send(){
+  if(busy){ctrl&&ctrl.abort();return}
+  const text=$('#box').value.trim();if(!text)return;
+  if(cfg.mode==='cloud'&&!cfg.key){openSettings();return}
+  if(!getChat())newChat();
+  const c=getChat();
+  c.msgs.push({role:'user',content:text});
+  if(c.msgs.length===1)c.title=text.slice(0,30);
+  $('#box').value='';autosize();
+  const ai={role:'assistant',content:'',thinking:''};
+  c.msgs.push(ai);persist();render();
+  const b=$('#wrap').lastElementChild.querySelector('.b');
+  b.innerHTML='<span style="color:var(--sub)">考え中…</span>';
+  busy=true;$('#send').textContent='停止';ctrl=new AbortController();
+  const messages=[];
+  if(cfg.sys.trim())messages.push({role:'system',content:cfg.sys.trim()});
+  c.msgs.slice(0,-1).forEach(m=>messages.push({role:m.role,content:m.content}));
+  const body={model:modelName(),messages,stream:true};
+  if(cfg.temp!==''&&!isNaN(+cfg.temp))body.options={temperature:+cfg.temp};
+  try{
+    const r=await fetch(endpoint()+'/api/chat',{method:'POST',headers:headers(),body:JSON.stringify(body),signal:ctrl.signal});
+    if(!r.ok){let t='';try{t=await r.text()}catch(e){}throw new Error('HTTP '+r.status+(r.status===401?'(APIキーが無効です)':r.status===404?'(モデル名を確認してください)':'')+'\n'+t.slice(0,300))}
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+    for(;;){
+      const {done,value}=await rd.read();if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      let i;
+      while((i=buf.indexOf('\n'))>=0){
+        const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line)continue;
+        let j;try{j=JSON.parse(line)}catch(e){continue}
+        if(j.error)throw new Error(j.error);
+        if(j.message){if(j.message.content)ai.content+=j.message.content;if(j.message.thinking)ai.thinking+=j.message.thinking}
+        fill(b,ai);scrollDown();
+      }
+    }
+  }catch(e){
+    if(e.name==='AbortError'){ai.content+=ai.content?'\n\n_(停止しました)_':'_(停止しました)_'}
+    else{
+      let msg=e.message||String(e);
+      if(/Failed to fetch|Load failed|NetworkError/i.test(msg))msg='接続できませんでした。\n・ネット接続、APIキー、接続先の設定を確認してください。\n・ブラウザのCORS制限でブロックされている可能性もあります(その場合は下記の「うまくつながらない時」を参照)。';
+      ai.error=msg;
+    }
+  }
+  if(!ai.content&&!ai.thinking&&!ai.error)ai.content='(空の応答)';
+  fill(b,ai);busy=false;ctrl=null;$('#send').textContent='送信';persist();renderList();
+}
+
+function autosize(){const t=$('#box');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,200)+'px'}
+$('#box').addEventListener('input',autosize);
+$('#box').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
+$('#send').onclick=send;
+$('#new').onclick=newChat;
+$('#menu').onclick=()=>$('#side').classList.toggle('open');
+
+function syncMode(){const cl=$('#mode').value==='cloud';$('#keyRow').style.display=cl?'':'none';$('#hostRow').style.display=cl?'none':''}
+function openSettings(){
+  $('#mode').value=cfg.mode;$('#key').value=cfg.key;$('#host').value=cfg.host;$('#model').value=cfg.model;$('#sys').value=cfg.sys;$('#temp').value=cfg.temp;
+  syncMode();$('#dlg').showModal();
+}
+$('#openSet').onclick=openSettings;
+$('#mode').onchange=syncMode;
+$('#close').onclick=()=>$('#dlg').close();
+$('#save').onclick=()=>{
+  cfg={mode:$('#mode').value,key:$('#key').value.trim(),host:$('#host').value.trim()||'http://localhost:11434',model:$('#model').value.trim()||'deepseek-v4.1-flash:cloud',sys:$('#sys').value,temp:$('#temp').value};
+  store.set('cfg',cfg);$('#dlg').close();$('#modelTag').textContent=cfg.model;
+};
+$('#fetchModels').onclick=async e=>{
+  e.preventDefault();
+  const mode=$('#mode').value;
+  const base=mode==='cloud'?'https://ollama.com':($('#host').value.trim()||'http://localhost:11434').replace(/\/$/,'');
+  const h={};if(mode==='cloud'&&$('#key').value.trim())h['Authorization']='Bearer '+$('#key').value.trim();
+  try{
+    const r=await fetch(base+'/api/tags',{headers:h});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();
+    $('#models').innerHTML=(j.models||[]).map(m=>'<option value="'+esc(m.name||m.model)+'">').join('');
+    alert((j.models||[]).length+'個のモデルが見つかりました。モデル名の欄をタップすると選べます。');
+  }catch(err){alert('取得できませんでした: '+err.message)}
+};
+
+if(!chats.length)newChat();else{if(!getChat())cur=chats[0].id;render()}
+if(cfg.mode==='cloud'&&!cfg.key)setTimeout(openSettings,300);
+</script>
+</body>
+</html>
